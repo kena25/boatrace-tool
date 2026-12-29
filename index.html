@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>艇日和フォーメーション</title>
+
+  <!-- iPhone ホーム画面アプリ化（PWA/Web Clip対応） -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="艇日和予想" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0f17" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230b0f17'/%3E%3Crect x='18' y='44' width='144' height='26' rx='7' fill='%23f8fafc'/%3E%3Crect x='18' y='78' width='144' height='26' rx='7' fill='%23ef4444'/%3E%3Crect x='18' y='112' width='144' height='26' rx='7' fill='%232563eb'/%3E%3Ctext x='90' y='63' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='17' fill='%230f172a'%3E1 AXIS%3C/text%3E%3Ctext x='90' y='97' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='17' fill='%23ffffff'%3E3SANRENTAN%3C/text%3E%3Ctext x='90' y='131' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='17' fill='%23ffffff'%3EFORMATION%3C/text%3E%3C/svg%3E" />
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192232;
+      --border: #273449;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+
+      --b1: #f8fafc; --b1-fg: #0f172a;
+      --b2: #1e293b; --b2-fg: #f8fafc;
+      --b3: #ef4444; --b3-fg: #ffffff;
+      --b4: #2563eb; --b4-fg: #ffffff;
+      --b5: #eab308; --b5-fg: #0f172a;
+      --b6: #16a34a; --b6-fg: #ffffff;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+      font-family: -apple-system,  BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 15px; letter-spacing: 0.02em; }
+    header .sub { font-size: 11px; color: var(--muted); }
+    .container { max-width: 1200px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .alert {
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    }
+    .alert.sanrenpuku {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.6);
+    }
+    .alert.santantan {
+      background: rgba(56, 189, 248, 0.13);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .alert-title { font-weight: 700; font-size: 13px; }
+    .alert-desc { font-size: 12px; opacity: 0.94; }
+
+    .boat-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 6px; font-weight: 800; font-size: 13px;
+      border: 1px solid rgba(148,163,184,0.35);
+    }
+    .b1 { background: var(--b1); color: var(--b1-fg); }
+    .b2 { background: var(--b2); color: var(--b2-fg); }
+    .b3 { background: var(--b3); color: var(--b3-fg); }
+    .b4 { background: var(--b4); color: var(--b4-fg); }
+    .b5 { background: var(--b5); color: var(--b5-fg); }
+    .b6 { background: var(--b6); color: var(--b6-fg); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    select, input, textarea, button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    button { cursor: pointer; font-weight: 600; min-height: 34px; }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.active { outline: 2px solid var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: center; }
+    th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+    td input { width: 60px; padding: 4px; text-align: center; }
+    td.name input { width: 84px; text-align: left; }
+
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel-2);
+    }
+    .pill.trigami { border-color: var(--bad); color: #fecaca; background: rgba(239, 68, 68, 0.16); }
+    .pill.ok { border-color: var(--ok); color: #bbf7d0; background: rgba(34, 197, 94, 0.14); }
+
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px; }
+    .kpi .label { font-size: 10px; color: var(--muted); }
+    .kpi .val { font-size: 16px; font-weight: 800; margin-top: 2px; }
+
+    .formation-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .leg-col { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .leg-title { font-size: 11px; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+    .small { font-size: 11px; color: var(--muted); }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>艇日和 3連単フォーメーション</h1>
+      <div class="sub">基準: kyoteibiyori.com（手動/CSV取込）</div>
+    </div>
+    <div class="controls">
+      <select id="venuePreset" aria-label="場プリセット"></select>
+      <select id="axisBoat" aria-label="軸艇">
+        <option value="1">軸1</option><option value="2">軸2</option><option value="3">軸3</option>
+        <option value="4">軸4</option><option value="5">軸5</option><option value="6">軸6</option>
+      </select>
+      <input id="budget" type="number" step="100" min="600" value="6000" style="width:82px" aria-label="予算" />
+      <button class="primary" id="btnReset">リセット</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="ticketAlert" class="alert santantan">
+      <div>
+        <div class="alert-title" id="alertTitle">判定中...</div>
+        <div class="alert-desc" id="alertDesc"></div>
+      </div>
+      <div class="controls">
+        <button id="btnModeSanrentan" class="active">3連単</button>
+        <button id="btnModeSanrenpuku">3連複</button>
+      </div>
+    </div>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">券種 / 点数</div><div class="val mono" id="kpiCount">-</div></div>
+      <div class="kpi"><div class="label">合成オッズ</div><div class="val mono" id="kpiSynth">-</div></div>
+      <div class="kpi"><div class="label">想定払戻</div><div class="val mono" id="kpiReturn">-</div></div>
+      <div class="kpi"><div class="label">トリガミ</div><div class="val mono" id="kpiTrigami">-</div></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>フォーメーション構成</span>
+        <span class="small" id="formationSummary"></span>
+      </h2>
+      <div class="controls" style="margin-bottom:6px;">
+        <label class="small">2着 <select id="leg2Count"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></label>
+        <label class="small">3着 <select id="leg3Count"><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option></select></label>
+        <label class="small">3連複通知 <input id="synthThreshold" type="number" step="0.1" value="2.2" style="width:58px" /></label>
+        <label class="small"><input type="checkbox" id="axisMulti" /> 軸2-3着含</label>
+      </div>
+      <div id="formationLegs" class="formation-box"></div>
+      <div id="ticketPills" class="pill-row"></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2><span>出走表＆指標</span><span class="small">自動スコア</span></h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>艇</th><th>選手</th><th>逃/差%</th><th>展差</th><th>ST差</th><th>チルト</th><th>単オッズ</th><th>PT</th></tr>
+            </thead>
+            <tbody id="boatTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span>艇別スコア</span><span class="small" id="venueNote"></span></h2>
+        <canvas id="scoreChart" height="200"></canvas>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>
+        <span>指標クイック取込（CSV）</span>
+        <button id="btnApplyPaste">反映</button>
+      </h2>
+      <div class="small" style="margin-bottom:4px;">艇番,選手名,逃or差捲%,展示差,ST差,チルト,単オッズ</div>
+      <textarea id="pasteArea" rows="3" style="width:100%;" placeholder="1,峰竜太,72,-0.08,0.03,0.0,1.6"></textarea>
+    </section>
+  </main>
+
+  <script>
+    const VENUES = {
+      omura:     { name: "大村",   escapeRate: 75.0, upsetRate: 18, manboRate: 12 },
+      fukuoka:   { name: "福岡",   escapeRate: 75.0, upsetRate: 22, manboRate: 15 },
+      wakamatsu: { name: "若松",   escapeRate: 52.0, upsetRate: 38, manboRate: 41.7 },
+      edogawa:   { name: "江戸川", escapeRate: 42.0, upsetRate: 45, manboRate: 41.7 },
+      suminoe:   { name: "住之江", escapeRate: 48.0, upsetRate: 40, manboRate: 33.3 }
+    };
+    const DEFAULT_BOATS = [
+      { boat: 1, name: "1号艇", rate: 72, tenjiDiff: -0.06, stDiff: 0.02, tilt: 0.0, winOdds: 1.7 },
+      { boat: 2, name: "2号艇", rate: 34, tenjiDiff: -0.02, stDiff: 0.05, tilt: 0.0, winOdds: 5.8 },
+      { boat: 3, name: "3号艇", rate: 38, tenjiDiff: -0.04, stDiff: 0.04, tilt: 0.5, winOdds: 7.2 },
+      { boat: 4, name: "4号艇", rate: 29, tenjiDiff: 0.00,  stDiff: 0.06, tilt: 0.0, winOdds: 11.5 },
+      { boat: 5, name: "5号艇", rate: 20, tenjiDiff: 0.02,  stDiff: 0.08, tilt: 0.0, winOdds: 19.0 },
+      { boat: 6, name: "6号艇", rate: 14, tenjiDiff: 0.04,  stDiff: 0.10, tilt: 0.0, winOdds: 34.0 }
+    ];
+    const STORAGE_KEY = "kyoteibiyori_pwa_v1";
+
+    function cloneDefault() {
+      return {
+        venue: "omura", axisBoat: 1, budget: 6000, leg2Count: 3, leg3Count: 4,
+        synthThreshold: 2.2, axisMulti: false, mode: "sanrentan",
+        boats: JSON.parse(JSON.stringify(DEFAULT_BOATS))
+      };
+    }
+
+    let state = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return Object.assign(cloneDefault(), JSON.parse(raw));
+      } catch (_) {}
+      return cloneDefault();
+    })();
+    let chart;
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function calcScore(b, v) {
+      const ratePt = b.rate * 0.65;
+      const tenjiPt = (-b.tenjiDiff) * 260;
+      const stPt = (0.12 - b.stDiff) * 140;
+      const tiltBonus = b.boat >= 3 && b.tilt >= 0.5 ? (v.upsetRate * 0.25) : 0;
+      const innerBonus = b.boat === 1 ? (v.escapeRate * 0.22) : 0;
+      return Math.max(5, Math.round((ratePt + tenjiPt + stPt + tiltBonus + innerBonus) * 10) / 10);
+    }
+
+    function estTrifecta(b1, b2, b3) {
+      return Math.max(3.5, Math.round(((b1.winOdds * 1.45) * (1 + b2.winOdds * 0.18) * (1 + b3.winOdds * 0.08)) * 10) / 10);
+    }
+    function estTrio(b1, b2, b3) {
+      return Math.max(1.8, Math.round((estTrifecta(b1, b2, b3) / 4.2) * 10) / 10);
+    }
+
+    function allocateEven(budget, oddsList) {
+      if (!oddsList.length) return [];
+      const invSum = oddsList.reduce((a, o) => a + 1 / Math.max(1.1, o), 0);
+      const target = budget / invSum;
+      let stakes = oddsList.map(o => Math.max(100, Math.floor((target / o) / 100) * 100));
+      let diff = budget - stakes.reduce((a, b) => a + b, 0);
+      let i = 0;
+      while (diff >= 100) { stakes[i % stakes.length] += 100; diff -= 100; i++; }
+      while (diff <= -100) {
+        const idx = stakes.findIndex(s => s > 100);
+        if (idx === -1) break;
+        stakes[idx] -= 100; diff += 100;
+      }
+      return stakes;
+    }
+
+    function render() {
+      const v = VENUES[state.venue] || VENUES.omura;
+      const scored = state.boats.map(b => Object.assign({}, b, { score: calcScore(b, v) }));
+      const axis = scored.find(b => b.boat === Number(state.axisBoat)) || scored[0];
+      const others = scored.filter(b => b.boat !== axis.boat).sort((a, b) => b.score - a.score);
+
+      const leg1 = [axis];
+      const leg2 = state.axisMulti ? [axis].concat(others.slice(0, state.leg2Count - 1)) : others.slice(0, state.leg2Count);
+      const leg3 = state.axisMulti ? [axis].concat(others.slice(0, state.leg3Count - 1)) : others.slice(0, state.leg3Count);
+
+      const tickets = [];
+      if (state.mode === "sanrentan") {
+        for (const c1 of leg1) for (const c2 of leg2) for (const c3 of leg3) {
+          if (new Set([c1.boat, c2.boat, c3.boat]).size < 3) continue;
+          tickets.push({ label: `${c1.boat}-${c2.boat}-${c3.boat}`, odds: estTrifecta(c1, c2, c3) });
+        }
+      } else {
+        const pool = Array.from(new Set([].concat(leg1, leg2, leg3).map(x => x.boat)));
+        for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) for (let k = j + 1; k < pool.length; k++) {
+          const trio = [pool[i], pool[j], pool[k]];
+          if (!trio.includes(axis.boat)) continue;
+          const [b1, b2, b3] = trio.map(n => scored.find(x => x.boat === n));
+          tickets.push({ label: trio.join("="), odds: estTrio(b1, b2, b3) });
+        }
+      }
+
+      const oddsList = tickets.map(t => t.odds);
+      const synth = oddsList.length ? 1 / oddsList.reduce((a, o) => a + 1 / o, 0) : 0;
+      const budget = Number(state.budget) || 6000;
+      const stakes = allocateEven(budget, oddsList);
+      const returns = tickets.map((t, i) => Math.round(stakes[i] * t.odds));
+      const trigamiCount = returns.filter(r => r < budget).length;
+      const minReturn = returns.length ? Math.min.apply(null, returns) : 0;
+
+      const top2Gap = others[0] ? Math.abs(axis.score - others[0].score) : 0;
+      const recTrio = synth < Number(state.synthThreshold) || (axis.boat !== 1 && top2Gap < 8) || (v.manboRate >= 35 && tickets.length >= 12);
+
+      const alertEl = document.getElementById("ticketAlert");
+      alertEl.className = "alert " + (recTrio ? "sanrenpuku" : "santantan");
+      document.getElementById("alertTitle").textContent = recTrio ? "💡 3連複推奨（切替検討）" : "🎯 3連単フォーメーション優勢";
+      document.getElementById("alertDesc").textContent = `合成 ${synth.toFixed(2)}倍 / 差 ${top2Gap.toFixed(1)}pt / 万舟率 ${v.manboRate}%`;
+
+      document.getElementById("kpiCount").textContent = `${state.mode === "sanrentan" ? "3連単" : "3連複"} ${tickets.length}点`;
+      document.getElementById("kpiSynth").textContent = `${synth.toFixed(2)}倍`;
+      document.getElementById("kpiReturn").textContent = `${minReturn.toLocaleString()}円〜`;
+      document.getElementById("kpiTrigami").textContent = `${trigamiCount}点`;
+      document.getElementById("formationSummary").textContent = `軸 ${axis.boat}号艇`;
+      document.getElementById("venueNote").textContent = `${v.name} 逃率${v.escapeRate}%`;
+
+      const badge = n => `<span class="boat-badge b${n}">${n}</span>`;
+      document.getElementById("formationLegs").innerHTML = `
+        <div class="leg-col"><div class="leg-title">1着</div>${leg1.map(x => badge(x.boat)).join(" ")}</div>
+        <div class="leg-col"><div class="leg-title">2着</div>${leg2.map(x => badge(x.boat)).join(" ")}</div>
+        <div class="leg-col"><div class="leg-title">3着</div>${leg3.map(x => badge(x.boat)).join(" ")}</div>
+      `;
+
+      document.getElementById("ticketPills").innerHTML = tickets.map((t, i) => {
+        const ng = returns[i] < budget;
+        return `<span class="pill ${ng ? "trigami" : "ok"}">${t.label} @${t.odds.toFixed(1)} ${stakes[i]}円</span>`;
+      }).join("");
+
+      const tbody = document.getElementById("boatTable");
+      tbody.innerHTML = scored.map(b => `
+        <tr>
+          <td><span class="boat-badge b${b.boat}">${b.boat}</span></td>
+          <td class="name"><input data-idx="${b.boat-1}" data-k="name" value="${b.name}" /></td>
+          <td><input type="number" step="1" data-idx="${b.boat-1}" data-k="rate" value="${b.rate}" /></td>
+          <td><input type="number" step="0.01" data-idx="${b.boat-1}" data-k="tenjiDiff" value="${b.tenjiDiff}" /></td>
+          <td><input type="number" step="0.01" data-idx="${b.boat-1}" data-k="stDiff" value="${b.stDiff}" /></td>
+          <td><input type="number" step="0.5" data-idx="${b.boat-1}" data-k="tilt" value="${b.tilt}" /></td>
+          <td><input type="number" step="0.1" data-idx="${b.boat-1}" data-k="winOdds" value="${b.winOdds}" /></td>
+          <td class="mono"><strong>${b.score.toFixed(1)}</strong></td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("input").forEach(inp => {
+        inp.addEventListener("change", e => {
+          const idx = Number(e.target.dataset.idx);
+          const k = e.target.dataset.k;
+          state.boats[idx][k] = k === "name" ? e.target.value : Number(e.target.value);
+          saveState(); render();
+        });
+      });
+
+      const colors = ["#f8fafc", "#1e293b", "#ef4444", "#2563eb", "#eab308", "#16a34a"];
+      const vals = scored.map(b => b.score);
+      if (!chart && window.Chart) {
+        chart = new Chart(document.getElementById("scoreChart"), {
+          type: "bar",
+          data: { labels: ["1","2","3","4","5","6"], datasets: [{ data: vals, backgroundColor: colors, borderColor: "#64748b", borderWidth: 1 }] },
+          options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+      } else if (chart) {
+        chart.data.datasets[0].data = vals; chart.update();
+      }
+
+      document.getElementById("btnModeSanrentan").classList.toggle("active", state.mode === "sanrentan");
+      document.getElementById("btnModeSanrenpuku").classList.toggle("active", state.mode === "sanrenpuku");
+      document.getElementById("venuePreset").value = state.venue;
+      document.getElementById("axisBoat").value = state.axisBoat;
+      document.getElementById("budget").value = state.budget;
+      document.getElementById("leg2Count").value = state.leg2Count;
+      document.getElementById("leg3Count").value = state.leg3Count;
+      document.getElementById("synthThreshold").value = state.synthThreshold;
+      document.getElementById("axisMulti").checked = state.axisMulti;
+    }
+
+    const sel = document.getElementById("venuePreset");
+    Object.entries(VENUES).forEach(([k, v]) => {
+      const o = document.createElement("option"); o.value = k; o.textContent = v.name; sel.appendChild(o);
+    });
+
+    sel.addEventListener("change", e => { state.venue = e.target.value; saveState(); render(); });
+    document.getElementById("axisBoat").addEventListener("change", e => { state.axisBoat = Number(e.target.value); saveState(); render(); });
+    document.getElementById("budget").addEventListener("change", e => { state.budget = Number(e.target.value); saveState(); render(); });
+    document.getElementById("leg2Count").addEventListener("change", e => { state.leg2Count = Number(e.target.value); saveState(); render(); });
+    document.getElementById("leg3Count").addEventListener("change", e => { state.leg3Count = Number(e.target.value); saveState(); render(); });
+    document.getElementById("synthThreshold").addEventListener("change", e => { state.synthThreshold = Number(e.target.value); saveState(); render(); });
+    document.getElementById("axisMulti").addEventListener("change", e => { state.axisMulti = e.target.checked; saveState(); render(); });
+    document.getElementById("btnModeSanrentan").addEventListener("click", () => { state.mode = "sanrentan"; saveState(); render(); });
+    document.getElementById("btnModeSanrenpuku").addEventListener("click", () => { state.mode = "sanrenpuku"; saveState(); render(); });
+    document.getElementById("btnReset").addEventListener("click", () => { state = cloneDefault(); saveState(); render(); });
+
+    document.getElementById("btnApplyPaste").addEventListener("click", () => {
+      document.getElementById("pasteArea").value.trim().split(/\r?\n/).filter(Boolean).forEach(line => {
+        const p = line.split(/[,\t]/).map(s => s.trim());
+        const t = state.boats.find(b => b.boat === Number(p[0]));
+        if (!t) return;
+        if (p[1]) t.name = p[1];
+        if (p[2] !== undefined && p[2] !== "") t.rate = Number(p[2]);
+        if (p[3] !== undefined && p[3] !== "") t.tenjiDiff = Number(p[3]);
+        if (p[4] !== undefined && p[4] !== "") t.stDiff = Number(p[4]);
+        if (p[5] !== undefined && p[5] !== "") t.tilt = Number(p[5]);
+        if (p[6] !== undefined && p[6] !== "") t.winOdds = Number(p[6]);
+      });
+      saveState(); render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
